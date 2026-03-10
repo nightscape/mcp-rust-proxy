@@ -3,15 +3,15 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use std::sync::Arc;
 
-pub mod http_sse;
 pub mod pool;
 pub mod stdio;
+pub mod streamable_http;
 pub mod websocket;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TransportType {
     Stdio,
-    HttpSse,
+    StreamableHttp,
     WebSocket,
 }
 
@@ -36,9 +36,11 @@ pub fn create_transport(
 ) -> Result<Arc<dyn Transport>> {
     match config {
         crate::config::TransportConfig::Stdio => {
+            let command = server_config.command.clone()
+                .expect("stdio transport requires a command (validated in config)");
             let mut transport = stdio::StdioTransport::new();
             transport =
-                transport.with_command(server_config.command.clone(), server_config.args.clone());
+                transport.with_command(command, server_config.args.clone());
             if !server_config.env.is_empty() {
                 transport = transport.with_env(server_config.env.clone());
             }
@@ -56,11 +58,11 @@ pub fn create_transport(
             }
             Ok(Arc::new(transport))
         }
-        crate::config::TransportConfig::HttpSse {
+        crate::config::TransportConfig::StreamableHttp {
             url,
             headers,
             timeout_ms,
-        } => Ok(Arc::new(http_sse::HttpSseTransport::new(
+        } => Ok(Arc::new(streamable_http::StreamableHttpTransport::new(
             url.clone(),
             headers.clone(),
             *timeout_ms,

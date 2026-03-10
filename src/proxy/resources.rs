@@ -72,7 +72,7 @@ async fn get_config_resource(state: Arc<AppState>) -> Result<Value> {
     for (name, server_config) in &config.servers {
         let transport_type = match &server_config.transport {
             crate::config::schema::TransportConfig::Stdio => "stdio",
-            crate::config::schema::TransportConfig::HttpSse { .. } => "httpSse",
+            crate::config::schema::TransportConfig::StreamableHttp { .. } => "streamableHttp",
             crate::config::schema::TransportConfig::WebSocket { .. } => "webSocket",
         };
 
@@ -303,7 +303,7 @@ async fn get_server_config(server_name: &str, state: Arc<AppState>) -> Result<Va
 
     let transport_type = match &server_config.transport {
         crate::config::schema::TransportConfig::Stdio => "stdio",
-        crate::config::schema::TransportConfig::HttpSse { .. } => "httpSse",
+        crate::config::schema::TransportConfig::StreamableHttp { .. } => "streamableHttp",
         crate::config::schema::TransportConfig::WebSocket { .. } => "webSocket",
     };
 

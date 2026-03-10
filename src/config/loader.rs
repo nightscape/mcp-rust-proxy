@@ -38,15 +38,28 @@ pub fn validate(config: &Config) -> Result<()> {
 
     // Validate server configs
     for (name, server) in &config.servers {
-        if server.command.is_empty() {
-            return Err(
-                ConfigError::Validation(format!("Server '{name}' has empty command")).into(),
-            );
+        match &server.command {
+            Some(cmd) if cmd.is_empty() => {
+                return Err(
+                    ConfigError::Validation(format!("Server '{name}' has empty command")).into(),
+                );
+            }
+            None => {
+                // External server: command is absent, transport must be httpSse or webSocket
+                if matches!(server.transport, super::schema::TransportConfig::Stdio) {
+                    return Err(ConfigError::Validation(format!(
+                        "Server '{name}' has no command but uses stdio transport \
+                         (external servers require streamableHttp or webSocket transport with a URL)"
+                    ))
+                    .into());
+                }
+            }
+            _ => {}
         }
 
         // Validate transport config
         match &server.transport {
-            super::schema::TransportConfig::HttpSse { url, .. } => {
+            super::schema::TransportConfig::StreamableHttp { url, .. } => {
                 if !url.starts_with("http://") && !url.starts_with("https://") {
                     return Err(ConfigError::Validation(format!(
                         "Server '{name}' has invalid HTTP URL"
@@ -79,6 +92,11 @@ pub fn validate(config: &Config) -> Result<()> {
 fn apply_env_substitutions(mut config: Config) -> Result<Config> {
     // Process server configurations
     for (_, server) in config.servers.iter_mut() {
+        // Substitute in command if present
+        if let Some(ref mut cmd) = server.command {
+            *cmd = substitute_env_vars(cmd)?;
+        }
+
         // Substitute in args
         for arg in &mut server.args {
             *arg = substitute_env_vars(arg)?;
@@ -91,7 +109,7 @@ fn apply_env_substitutions(mut config: Config) -> Result<Config> {
 
         // Substitute in transport URLs
         match &mut server.transport {
-            super::schema::TransportConfig::HttpSse { url, headers, .. } => {
+            super::schema::TransportConfig::StreamableHttp { url, headers, .. } => {
                 *url = substitute_env_vars(url)?;
                 for header_value in headers.values_mut() {
                     *header_value = substitute_env_vars(header_value)?;

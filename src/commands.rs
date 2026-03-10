@@ -21,11 +21,15 @@ pub async fn run_config_check(config: Config, ping: bool) -> Result<()> {
 
     for (name, server_config) in &config.servers {
         info!("\nChecking server: {}", name);
-        info!(
-            "  Command: {} {}",
-            server_config.command,
-            server_config.args.join(" ")
-        );
+        if let Some(ref command) = server_config.command {
+            info!(
+                "  Command: {} {}",
+                command,
+                server_config.args.join(" ")
+            );
+        } else {
+            info!("  External server (no command, connect-only)");
+        }
         info!("  Transport: {:?}", server_config.transport);
 
         if ping && matches!(server_config.transport, TransportConfig::Stdio) {

@@ -157,12 +157,15 @@ async fn get_mcp_server_configs(
     if let Some(ref requested) = requested_servers {
         for (name, server_config) in &config.servers {
             if requested.contains(name) && server_config.enabled {
-                server_configs.push(json!({
+                let mut cfg = json!({
                     "name": name,
-                    "command": server_config.command,
-                    "args": server_config.args,
                     "env": server_config.env
-                }));
+                });
+                if let Some(ref command) = server_config.command {
+                    cfg["command"] = json!(command);
+                    cfg["args"] = json!(server_config.args);
+                }
+                server_configs.push(cfg);
             }
         }
         return server_configs;

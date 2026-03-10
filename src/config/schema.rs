@@ -20,7 +20,9 @@ pub struct Config {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerConfig {
-    pub command: String,
+    #[serde(default)]
+    pub command: Option<String>,
+    #[serde(default)]
     pub args: Vec<String>,
     #[serde(default)]
     pub env: HashMap<String, String>,
@@ -45,8 +47,8 @@ pub struct ServerConfig {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum TransportConfig {
     Stdio,
-    #[serde(rename_all = "camelCase")]
-    HttpSse {
+    #[serde(alias = "httpSse", rename_all = "camelCase")]
+    StreamableHttp {
         url: String,
         #[serde(default)]
         headers: HashMap<String, String>,
@@ -287,6 +289,13 @@ pub enum StorageType {
 impl Default for StorageType {
     fn default() -> Self {
         Self::Hybrid
+    }
+}
+
+impl ServerConfig {
+    /// Returns true if this server is external (no command to spawn, connect to existing URL)
+    pub fn is_external(&self) -> bool {
+        self.command.is_none()
     }
 }
 
