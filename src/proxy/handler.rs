@@ -529,6 +529,18 @@ impl RequestHandler {
         let response = conn.recv().await?;
         let response: Value = serde_json::from_slice(&response)?;
 
+        // Check for error response from server
+        if let Some(error) = response.get("error") {
+            let code = error.get("code").and_then(|c| c.as_i64()).unwrap_or(-32603) as i32;
+            let message = error
+                .get("message")
+                .and_then(|m| m.as_str())
+                .unwrap_or("Unknown server error")
+                .to_string();
+            let data = error.get("data").cloned();
+            return Err(ProxyError::ServerError { code, message, data });
+        }
+
         // Extract result
         let mut result = response
             .get("result")
@@ -931,15 +943,16 @@ impl RequestHandler {
             }
         }
 
-        // Check for error
+        // Check for error - preserve the original error code and data from the server
         if let Some(error) = response.get("error") {
-            return Err(ProxyError::InvalidRequest(format!(
-                "Server error: {}",
-                error
-                    .get("message")
-                    .and_then(|m| m.as_str())
-                    .unwrap_or("Unknown")
-            )));
+            let code = error.get("code").and_then(|c| c.as_i64()).unwrap_or(-32603) as i32;
+            let message = error
+                .get("message")
+                .and_then(|m| m.as_str())
+                .unwrap_or("Unknown server error")
+                .to_string();
+            let data = error.get("data").cloned();
+            return Err(ProxyError::ServerError { code, message, data });
         }
 
         response

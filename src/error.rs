@@ -30,6 +30,13 @@ pub enum ProxyError {
     #[error("Invalid request: {0}")]
     InvalidRequest(String),
 
+    #[error("Backend server error (code {code}): {message}")]
+    ServerError {
+        code: i32,
+        message: String,
+        data: Option<serde_json::Value>,
+    },
+
     #[error("Invalid response")]
     InvalidResponse,
 

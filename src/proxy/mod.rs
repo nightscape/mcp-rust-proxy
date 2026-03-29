@@ -164,6 +164,9 @@ async fn handle_rpc_request(
     tracing::debug!("Received RPC request: {:?}", request);
     let timer = crate::state::metrics::RequestTimer::new(state.metrics.clone());
 
+    // Extract request ID before passing ownership, so error responses can reference it
+    let request_id = request.get("id").cloned();
+
     let response = match handler.handle_request(request, router).await {
         Ok(resp) => {
             timer.finish();
@@ -171,14 +174,20 @@ async fn handle_rpc_request(
         }
         Err(e) => {
             timer.fail();
+            let (code, message, data) = match &e {
+                ProxyError::ServerError { code, message, data } => {
+                    (*code, message.clone(), data.clone())
+                }
+                _ => (-32603, e.to_string(), None),
+            };
             MCPResponse {
                 jsonrpc: "2.0".to_string(),
-                id: None,
+                id: request_id,
                 result: None,
                 error: Some(MCPError {
-                    code: -32603,
-                    message: e.to_string(),
-                    data: None,
+                    code,
+                    message,
+                    data,
                 }),
             }
         }

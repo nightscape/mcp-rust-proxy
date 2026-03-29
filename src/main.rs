@@ -382,6 +382,8 @@ async fn run_stdio_mode(config: mcp_rust_proxy::config::Config) -> Result<()> {
                 // Parse JSON-RPC request
                 match serde_json::from_str::<serde_json::Value>(trimmed) {
                     Ok(request) => {
+                        // Extract request ID before passing ownership, so error responses can reference it
+                        let request_id = request.get("id").cloned();
                         // Handle the request
                         match handler.handle_request(request, router.clone()).await {
                             Ok(response) => {
@@ -403,14 +405,20 @@ async fn run_stdio_mode(config: mcp_rust_proxy::config::Config) -> Result<()> {
                             Err(e) => {
                                 error!("Error handling request: {}", e);
                                 // Send error response
+                                let (code, message, data) = match &e {
+                                    mcp_rust_proxy::error::ProxyError::ServerError { code, message, data } => {
+                                        (*code, message.clone(), data.clone())
+                                    }
+                                    _ => (-32603, e.to_string(), None),
+                                };
                                 let error_response = mcp_rust_proxy::proxy::MCPResponse {
                                     jsonrpc: "2.0".to_string(),
-                                    id: None,
+                                    id: request_id,
                                     result: None,
                                     error: Some(mcp_rust_proxy::proxy::MCPError {
-                                        code: -32603,
-                                        message: e.to_string(),
-                                        data: None,
+                                        code,
+                                        message,
+                                        data,
                                     }),
                                 };
                                 let response_json = serde_json::to_string(&error_response).unwrap();
@@ -422,7 +430,7 @@ async fn run_stdio_mode(config: mcp_rust_proxy::config::Config) -> Result<()> {
                     }
                     Err(e) => {
                         error!("Invalid JSON: {}", e);
-                        // Send parse error response
+                        // Send parse error response (no ID available since JSON parsing failed)
                         let error_response = mcp_rust_proxy::proxy::MCPResponse {
                             jsonrpc: "2.0".to_string(),
                             id: None,
